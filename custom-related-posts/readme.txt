@@ -3,8 +3,8 @@ Contributors: BrechtVds
 Donate link: https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=QG7KZMGFU325Y
 Tags: related posts, manual related posts, widget, custom post type
 Requires at least: 3.5
-Tested up to: 7.1
-Stable tag: 1.8.2
+Tested up to: 7.2
+Stable tag: 1.8.3
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -49,6 +49,9 @@ Please report security bugs found in the source code of the undefined plugin thr
 2. Add relations by searching for posts
 
 == Changelog ==
+= 1.8.3 =
+* Security: Prevent stored cross-site scripting in related posts.
+
 = 1.8.2 =
 * Improvement: Add relations modal UI
 
@@ -147,6 +150,9 @@ Please report security bugs found in the source code of the undefined plugin thr
 * Very first version of this plugin
 
 == Upgrade notice ==
+= 1.8.3 =
+Update to fix a stored cross-site scripting vulnerability in related posts.
+
 = 1.8.2 =
 Update to ensure WordPress 6.3 compatibility
 

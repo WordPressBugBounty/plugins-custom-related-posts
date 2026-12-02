@@ -50,20 +50,19 @@ let Metabox = {
             post_id = btn.parent('div').data('post');
     
         if(post_id == undefined) {
-            post_id = btn.parents('tr').data('post');
-    
-            if(to) {
-                var title = btn.parents('tr').find('td').first().text();
-                var element = '<div id="crp_related_post_' + post_id +'" data-post="' + post_id + '">' + crp_admin.remove_image_from + title + '</div>';
-                jQuery('#crp_relations_single_from').prepend(element);
-            } else if(from) {
-                var title = btn.parents('tr').find('td').first().text();
-                var element = '<div id="crp_related_post_' + post_id +'" data-post="' + post_id + '">' + title + crp_admin.remove_image_to + '</div>';
-                jQuery('#crp_relations_single_to').prepend(element);
+            var row = btn.closest('tr');
+            post_id = row.data('post');
+            var title = row.find('td').first().text();
+            row.remove();
+
+            if(to || from) {
+                var remaining = Metabox.singleRelation(post_id, title, to);
+                jQuery(to ? '#crp_relations_single_from' : '#crp_relations_single_to').prepend(remaining);
             }
+        } else {
+            btn.parent('div').remove();
         }
-        jQuery('#crp_related_post_' + post_id).remove();
-    
+
         var data = {
             action: 'crp_remove_relation',
             security: crp_admin.nonce,
@@ -113,16 +112,18 @@ let Metabox = {
         Metabox.disableActions(post_id, false);
     
         var title = jQuery('#crp_post_' + post_id + '_title').text();
-        var element = '<div id="crp_related_post_' + post_id +'" data-post="' + post_id + '">' + title + crp_admin.remove_image_to + '</div>';
-        jQuery('#crp_relations_single_to').append(element);
+        jQuery('#crp_relations_single_to').append(Metabox.singleRelation(post_id, title, false));
     },
     linkFrom: function(post_id) {
         Metabox.addLink(post_id, true, false);
         Metabox.disableActions(post_id, false);
     
         var title = jQuery('#crp_post_' + post_id + '_title').text();
-        var element = '<div id="crp_related_post_' + post_id +'" data-post="' + post_id + '">' + crp_admin.remove_image_from + title +'</div>';
-        jQuery('#crp_relations_single_from').append(element);
+        jQuery('#crp_relations_single_from').append(Metabox.singleRelation(post_id, title, true));
+    },
+    singleRelation: function(post_id, title, from) {
+        var element = jQuery('<div>', { id: 'crp_related_post_' + post_id, 'data-post': post_id }).text(title);
+        return from ? element.prepend(crp_admin.remove_image_from) : element.append(crp_admin.remove_image_to);
     },
     linkBoth: function(post_id) {
         Metabox.addLink(post_id, true, true);
@@ -132,8 +133,11 @@ let Metabox = {
         jQuery('#crp_related_post_' + post_id).remove();
     
         var title = jQuery('#crp_post_' + post_id + '_title').text();
-        var element = '<tr id="crp_related_post_' + post_id +'" data-post="' + post_id + '"><td>' + title + crp_admin.remove_image_to + '</td><td><div class="crp_link">' + crp_admin.remove_image_both + '</div></td><td>' + crp_admin.remove_image_from + title + '</td></tr>';
-        jQuery('#crp_relations_both').append(element);
+        var row = jQuery('<tr>', { id: 'crp_related_post_' + post_id, 'data-post': post_id });
+        row.append(jQuery('<td>').text(title).append(crp_admin.remove_image_to));
+        row.append(jQuery('<td>').append(jQuery('<div class="crp_link">').append(crp_admin.remove_image_both)));
+        row.append(jQuery('<td>').text(title).prepend(crp_admin.remove_image_from));
+        jQuery('#crp_relations_both').append(row);
     },
     disableActions: function(post_id, both) {
         jQuery('#crp_post_' + post_id + '_actions').find('button').each(function(index, elem) {

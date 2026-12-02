@@ -3,7 +3,7 @@ var CustomRelatedPosts;
 /******/ 	"use strict";
 /******/ 	var __webpack_modules__ = ({
 
-/***/ 2:
+/***/ 242:
 /***/ ((__unused_webpack_module, exports) => {
 
 var __webpack_unused_export__;
@@ -483,7 +483,7 @@ var applyWithDispatch = withDispatch(function (dispatch, ownProps) {
 });
 /* harmony default export */ const relations = (compose(helpers.selectRelationsForCurrentPost, applyWithDispatch)(Relations));
 // EXTERNAL MODULE: ./node_modules/querystringify/index.js
-var querystringify = __webpack_require__(2);
+var querystringify = __webpack_require__(242);
 ;// ./custom-related-posts/assets/js/blocks/modal/post.js
 function post_typeof(o) { "@babel/helpers - typeof"; return post_typeof = "function" == typeof Symbol && "symbol" == typeof Symbol.iterator ? function (o) { return typeof o; } : function (o) { return o && "function" == typeof Symbol && o.constructor === Symbol && o !== Symbol.prototype ? "symbol" : typeof o; }, post_typeof(o); }
 function post_ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }

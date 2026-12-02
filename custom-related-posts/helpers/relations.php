@@ -7,6 +7,11 @@ class CRP_Relations {
 
     public function __construct()
     {
+        add_filter( 'is_protected_meta', array( $this, 'protect_relation_meta' ), 10, 3 );
+    }
+
+    public function protect_relation_meta( $protected, $meta_key, $meta_type ) {
+        return $protected || ( ( 'post' === $meta_type || '' === $meta_type ) && in_array( strtolower( $meta_key ), array( 'crp_relations_from', 'crp_relations_to' ), true ) );
     }
 
     public function add_relation( $base_id, $target_id, $from, $to )
@@ -115,7 +120,7 @@ class CRP_Relations {
         }
     }
 
-    public function get_data( $post )
+    public function get_data( $post, $cached_excerpt = null )
     {
         if( !is_object( $post ) ) $post = get_post( $post );
 
@@ -125,9 +130,10 @@ class CRP_Relations {
         $author_url = get_author_posts_url( $author_id );
 
         // Get excerpt - use manual excerpt if available, otherwise generate from content
-        $excerpt = '';
         if ( ! empty( $post->post_excerpt ) ) {
             $excerpt = $post->post_excerpt;
+        } elseif ( is_string( $cached_excerpt ) ) {
+            $excerpt = wp_strip_all_tags( $cached_excerpt );
         } else {
             $excerpt_length = CustomRelatedPosts::setting( 'template_excerpt_length' );
             $excerpt = wp_trim_words( $post->post_content, $excerpt_length, '...' );
@@ -148,60 +154,74 @@ class CRP_Relations {
 
     public function get_from( $post_id )
     {
-	    if( !array_key_exists( $post_id, $this->relations_from ) ) {
-		    $relations = get_post_meta( $post_id, 'crp_relations_from', true );
-		    if( !$relations ) $relations = array();
+        if ( ! isset( $this->relations_from[ $post_id ] ) ) {
+            $relations = get_post_meta( $post_id, 'crp_relations_from', true );
+            $this->relations_from[ $post_id ] = $this->maybe_update_cached_relations( $relations );
+        }
 
-		    $this->relations_from[$post_id] = $this->maybe_update_cached_relations( $relations );
-	    }
-
-	    return $this->relations_from[$post_id];
+        return $this->relations_from[ $post_id ];
     }
 
-	public function get_to( $post_id )
-	{
-		if( !array_key_exists( $post_id, $this->relations_to ) ) {
-			$relations = get_post_meta( $post_id, 'crp_relations_to', true );
-			if( !$relations ) $relations = array();
+    public function get_to( $post_id )
+    {
+        if ( ! isset( $this->relations_to[ $post_id ] ) ) {
+            $relations = get_post_meta( $post_id, 'crp_relations_to', true );
+            $this->relations_to[ $post_id ] = $this->maybe_update_cached_relations( $relations );
+        }
 
-			$this->relations_to[$post_id] = $this->maybe_update_cached_relations( $relations );
-		}
-
-		return $this->relations_to[$post_id];
-	}
+        return $this->relations_to[ $post_id ];
+    }
 
     public function update_from( $post_id, $relations )
     {
-        $this->relations_from[$post_id] = $relations;
-        update_post_meta( $post_id, 'crp_relations_from', $relations );
+        $this->save_relations( $post_id, 'crp_relations_from', $relations );
+        $this->relations_from[ $post_id ] = $relations;
     }
 
     public function update_to( $post_id, $relations )
     {
-        $this->relations_to[$post_id] = $relations;
-        update_post_meta( $post_id, 'crp_relations_to', $relations );
+        $this->save_relations( $post_id, 'crp_relations_to', $relations );
+        $this->relations_to[ $post_id ] = $relations;
     }
 
-    public function maybe_update_cached_relations( $relations ) {
-        $updated_relations = $relations;
-
-        // Check if caching is disabled.
-        if ( ! CustomRelatedPosts::setting( 'cache_relations' ) ) {
-            foreach ( $relations as $id => $relation ) {
-                $updated_relations[ $id ] = $this->get_data( $id );
-
-                // Make sure order is set.
-                $updated_relations[ $id ]['order'] = isset( $relation['order'] ) ? $relation['order'] : 0;
+    private function save_relations( $post_id, $key, $relations ) {
+        // update_post_meta() removes slashes. Preserve both literal text and numeric types.
+        array_walk_recursive( $relations, function ( &$value ) {
+            if ( is_string( $value ) ) {
+                $value = addslashes( $value );
             }
-        } else {
-            // Make sure ID and order are set (wasn't saved in early versions).
-            foreach ( $relations as $id => $relation ) {
-                $updated_relations[ $id ]['id'] = $id;
-                
-                if ( ! isset( $updated_relations[ $id ]['order'] ) ) {
-                    $updated_relations[ $id ]['order'] = 0;
-                }
+        } );
+        update_post_meta( $post_id, $key, $relations );
+    }
+
+    public function maybe_update_cached_relations( $relations, $refresh = false ) {
+        $updated_relations = array();
+        if ( ! is_array( $relations ) || ! $relations ) {
+            return $updated_relations;
+        }
+
+        $refresh = $refresh || ! CustomRelatedPosts::setting( 'cache_relations' );
+        $ids = array_filter( array_keys( $relations ), function ( $id ) {
+            return is_int( $id ) && $id > 0;
+        } );
+        $uses_categories = false !== strpos( (string) get_option( 'permalink_structure' ), '%category%' );
+        _prime_post_caches( $ids, $uses_categories, false );
+        $posts = array_filter( array_map( 'get_post', $ids ) );
+        cache_users( array_unique( wp_list_pluck( $posts, 'post_author' ) ) );
+
+        foreach ( $posts as $post ) {
+            $id = $post->ID;
+            $relation = $relations[ $id ];
+            if ( ! is_array( $relation ) ) {
+                continue;
             }
+
+            $order = isset( $relation['order'] ) && is_numeric( $relation['order'] ) ? (int) $relation['order'] : 0;
+            // Only the generated excerpt can be reused. Links, titles and visibility come from the post.
+            $cached_excerpt = ! $refresh && isset( $relation['excerpt'] ) ? $relation['excerpt'] : null;
+            $relation = $this->get_data( $post, $cached_excerpt );
+            $relation['order'] = $order;
+            $updated_relations[ $id ] = $relation;
         }
 
         return $updated_relations;
@@ -239,54 +259,23 @@ class CRP_Relations {
         foreach ( $post_ids as $post_id ) {
             $updated = false;
             
-            // Update relations_from
-            $relations_from = get_post_meta( $post_id, 'crp_relations_from', true );
-            if ( ! empty( $relations_from ) && is_array( $relations_from ) ) {
-                $new_relations_from = array();
-                foreach ( $relations_from as $related_id => $relation_data ) {
-                    $related_post = get_post( $related_id );
-                    if ( $related_post ) {
-                        $new_relations_from[ $related_id ] = $this->get_data( $related_post );
-                        // Preserve order if it exists
-                        if ( isset( $relation_data['order'] ) ) {
-                            $new_relations_from[ $related_id ]['order'] = $relation_data['order'];
-                        }
-                    } else {
-                        // Post no longer exists, remove the relation
-                        $new_relations_from[ $related_id ] = $relation_data;
-                    }
+            foreach ( array( 'crp_relations_from', 'crp_relations_to' ) as $key ) {
+                $relations = get_post_meta( $post_id, $key, true );
+                if ( ! is_array( $relations ) || ! $relations ) {
+                    continue;
                 }
-                
-                if ( $relations_from !== $new_relations_from ) {
-                    update_post_meta( $post_id, 'crp_relations_from', $new_relations_from );
+
+                $refreshed = $this->maybe_update_cached_relations( $relations, true );
+                if ( $refreshed !== $relations ) {
+                    if ( 'crp_relations_from' === $key ) {
+                        $this->update_from( $post_id, $refreshed );
+                    } else {
+                        $this->update_to( $post_id, $refreshed );
+                    }
                     $updated = true;
                 }
             }
-            
-            // Update relations_to
-            $relations_to = get_post_meta( $post_id, 'crp_relations_to', true );
-            if ( ! empty( $relations_to ) && is_array( $relations_to ) ) {
-                $new_relations_to = array();
-                foreach ( $relations_to as $related_id => $relation_data ) {
-                    $related_post = get_post( $related_id );
-                    if ( $related_post ) {
-                        $new_relations_to[ $related_id ] = $this->get_data( $related_post );
-                        // Preserve order if it exists
-                        if ( isset( $relation_data['order'] ) ) {
-                            $new_relations_to[ $related_id ]['order'] = $relation_data['order'];
-                        }
-                    } else {
-                        // Post no longer exists, remove the relation
-                        $new_relations_to[ $related_id ] = $relation_data;
-                    }
-                }
-                
-                if ( $relations_to !== $new_relations_to ) {
-                    update_post_meta( $post_id, 'crp_relations_to', $new_relations_to );
-                    $updated = true;
-                }
-            }
-            
+
             if ( $updated ) {
                 $updated_count++;
             }

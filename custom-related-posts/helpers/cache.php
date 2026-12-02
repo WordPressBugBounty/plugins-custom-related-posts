@@ -25,11 +25,11 @@ class CRP_Cache {
                 $target_relations_to = CustomRelatedPosts::get()->relations_to( $relation_id );
 
                 if( array_key_exists( $id, $target_relations_from ) ) {
-                    $target_relations_from[$id] = $updated_data;
+                    $target_relations_from[$id] = array_merge( $target_relations_from[$id], $updated_data );
                     CustomRelatedPosts::get()->helper( 'relations' )->update_from( $relation_id, $target_relations_from );
                 }
                 if( array_key_exists( $id, $target_relations_to ) ) {
-                    $target_relations_to[$id] = $updated_data;
+                    $target_relations_to[$id] = array_merge( $target_relations_to[$id], $updated_data );
                     CustomRelatedPosts::get()->helper( 'relations' )->update_to( $relation_id, $target_relations_to );
                 }
             }

@@ -173,7 +173,7 @@ class CRP_Output {
                 if ( $disable_self_links ) {
                     $image = '<div class="crp-list-item-image">' . $image . '</div>';
                 } else {
-                    $image = '<div class="crp-list-item-image"><a href="' . $relation['permalink'] . '"' . $link_target . '>' . $image . '</a></div>';
+                    $image = '<div class="crp-list-item-image"><a href="' . esc_url( $relation['permalink'] ) . '"' . $link_target . '>' . $image . '</a></div>';
                 }
             }
         }
@@ -208,11 +208,11 @@ class CRP_Output {
 
             if ( $disable_self_links ) {
                 $output .= '<div class="crp-list-item-title">';
-                $output .= $relation['title'];
+                $output .= esc_html( $relation['title'] );
                 $output .= '</div>';
             } else {
-                $output .= '<div class="crp-list-item-title"><a href="' . $relation['permalink'] . '"' . $link_target . '>';
-                $output .= $relation['title'];
+                $output .= '<div class="crp-list-item-title"><a href="' . esc_url( $relation['permalink'] ) . '"' . $link_target . '>';
+                $output .= esc_html( $relation['title'] );
                 $output .= '</a></div>';
             }
 
@@ -256,7 +256,7 @@ class CRP_Output {
             if ( $disable_self_links ) {
                 return '<span class="crp-field-title">' . esc_html( $relation['title'] ) . '</span>';
             } else {
-                return '<span class="crp-field-title"><a href="' . $relation['permalink'] . '"' . $link_target . '>' . esc_html( $relation['title'] ) . '</a></span>';
+                return '<span class="crp-field-title"><a href="' . esc_url( $relation['permalink'] ) . '"' . $link_target . '>' . esc_html( $relation['title'] ) . '</a></span>';
             }
         }, $line );
 

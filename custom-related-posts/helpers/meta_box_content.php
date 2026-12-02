@@ -32,10 +32,10 @@ $remove_img_from = '<img src="' . CustomRelatedPosts::get()->coreUrl . '/assets/
     <tbody id="crp_relations_both">
     <?php
     foreach( $relations_both as $relation ) {
-        echo '<tr id="crp_related_post_' . $relation['id'] . '" data-post="' . $relation['id'] . '">';
-        echo '<td>' . $relation['title'] . $remove_img_to . '</td>';
+        echo '<tr id="crp_related_post_' . (int) $relation['id'] . '" data-post="' . (int) $relation['id'] . '">';
+        echo '<td>' . esc_html( $relation['title'] ) . $remove_img_to . '</td>';
         echo '<td><div class="crp_link">' . $remove_img_both . '</div></td>';
-        echo '<td>' . $remove_img_from . $relation['title'] . '</td>';
+        echo '<td>' . $remove_img_from . esc_html( $relation['title'] ) . '</td>';
         echo '</tr>';
     }
     ?>
@@ -45,7 +45,7 @@ $remove_img_from = '<img src="' . CustomRelatedPosts::get()->coreUrl . '/assets/
         <td id="crp_relations_single_to">
             <?php
             foreach( $relations_to_without as $relation ) {
-                echo '<div id="crp_related_post_' . $relation['id'] . '" data-post="' . $relation['id'] . '">' . $relation['title'] . $remove_img_to . '</div>';
+                echo '<div id="crp_related_post_' . (int) $relation['id'] . '" data-post="' . (int) $relation['id'] . '">' . esc_html( $relation['title'] ) . $remove_img_to . '</div>';
             }
             ?>
         </td>
@@ -53,7 +53,7 @@ $remove_img_from = '<img src="' . CustomRelatedPosts::get()->coreUrl . '/assets/
         <td id="crp_relations_single_from">
             <?php
             foreach( $relations_from_without as $relation ) {
-                echo '<div id="crp_related_post_' . $relation['id'] . '" data-post="' . $relation['id'] . '">' . $remove_img_from . $relation['title'] .'</div>';
+                echo '<div id="crp_related_post_' . (int) $relation['id'] . '" data-post="' . (int) $relation['id'] . '">' . $remove_img_from . esc_html( $relation['title'] ) .'</div>';
             }
             ?>
         </td>

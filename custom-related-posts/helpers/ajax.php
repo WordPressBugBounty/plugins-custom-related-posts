@@ -72,7 +72,7 @@ class CRP_Ajax {
                     $html .= '<tr id="crp_post_' . $post->ID . '">';
                     $html .= '<td>' . $post_type->labels->singular_name . '</td>';
                     $html .= '<td>' . mysql2date( "j M 'y", $post->post_date ) . '</td>';
-                    $html .= '<td id="crp_post_' . $post->ID . '_title">' . $post->post_title . '</td>';
+                    $html .= '<td id="crp_post_' . $post->ID . '_title">' . esc_html( $post->post_title ) . '</td>';
                     $html .= '<td id="crp_post_' . $post->ID . '_actions">';
 
                     if( $post->ID == $base_id ) {
