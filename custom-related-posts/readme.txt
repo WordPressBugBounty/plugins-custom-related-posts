@@ -4,7 +4,7 @@ Donate link: https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_i
 Tags: related posts, manual related posts, widget, custom post type
 Requires at least: 3.5
 Tested up to: 7.2
-Stable tag: 1.8.3
+Stable tag: 1.8.4
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -49,6 +49,9 @@ Please report security bugs found in the source code of the undefined plugin thr
 2. Add relations by searching for posts
 
 == Changelog ==
+= 1.8.4 =
+* Fix: Restore HTML formatting in related-post titles in both the simple list and custom field layouts. Titles use the same HTML filtering as WordPress post content.
+
 = 1.8.3 =
 * Security: Prevent stored cross-site scripting in related posts.
 
@@ -150,6 +153,9 @@ Please report security bugs found in the source code of the undefined plugin thr
 * Very first version of this plugin
 
 == Upgrade notice ==
+= 1.8.4 =
+Update to restore formatting such as smaller text and emphasis in related-post titles.
+
 = 1.8.3 =
 Update to fix a stored cross-site scripting vulnerability in related posts.
 

@@ -208,11 +208,11 @@ class CRP_Output {
 
             if ( $disable_self_links ) {
                 $output .= '<div class="crp-list-item-title">';
-                $output .= esc_html( $relation['title'] );
+                $output .= wp_kses_post( $relation['title'] );
                 $output .= '</div>';
             } else {
                 $output .= '<div class="crp-list-item-title"><a href="' . esc_url( $relation['permalink'] ) . '"' . $link_target . '>';
-                $output .= esc_html( $relation['title'] );
+                $output .= wp_kses_post( $relation['title'] );
                 $output .= '</a></div>';
             }
 
@@ -232,16 +232,19 @@ class CRP_Output {
             $template = '[title]';
         }
 
-        // Split template into lines
-        $lines = array_filter( array_map( 'trim', explode( "\n", $template ) ) );
+        list( $text, $replacements ) = $this->parse_template( $template );
+        foreach ( array( 'title', 'author', 'date', 'excerpt' ) as $field ) {
+            $token = '[' . $field . ']';
+            if ( false !== strpos( $text, $token ) ) {
+                $replacements[ $token ] = $this->replace_shortcode( $field, $relation, $link_target, $disable_self_links );
+            }
+        }
         $content = '';
 
-        foreach ( $lines as $line ) {
-            if ( empty( $line ) ) continue;
+        foreach ( explode( "\n", $text ) as $line ) {
+            // strtr restores markup and expands fields without interpreting tokens inside either replacement.
+            $line_content = strtr( trim( $line, " \t\r\x0B" ), $replacements );
 
-            // Replace faux shortcodes with actual content
-            $line_content = $this->replace_shortcodes( $line, $relation, $link_target, $disable_self_links );
-            
             if ( ! empty( $line_content ) ) {
                 $content .= '<div class="crp-list-item-line">' . $line_content . '</div>';
             }
@@ -250,45 +253,61 @@ class CRP_Output {
         return $content;
     }
 
-    private function replace_shortcodes( $line, $relation, $link_target, $disable_self_links = false ) {
-        // Replace [title] shortcode
-        $line = preg_replace_callback( '/\[title\]/', function( $matches ) use ( $relation, $link_target, $disable_self_links ) {
-            if ( $disable_self_links ) {
-                return '<span class="crp-field-title">' . esc_html( $relation['title'] ) . '</span>';
-            } else {
-                return '<span class="crp-field-title"><a href="' . esc_url( $relation['permalink'] ) . '"' . $link_target . '>' . esc_html( $relation['title'] ) . '</a></span>';
-            }
-        }, $line );
+    /**
+     * Set aside template markup before splitting visible text into lines and expanding fields.
+     *
+     * Comments, raw text elements (with their content) and tags are replaced by NUL-delimited references, so
+     * they are kept intact across newlines and field tokens inside them are left as literal text. Unterminated
+     * constructs run to the end of the template, so anything ambiguous is never expanded.
+     */
+    private function parse_template( $template ) {
+        $markup = array();
+        // wp_kses_post() strips NUL bytes, so the references below cannot collide with template text.
+        $text = preg_replace_callback(
+            '%<!--.*?(?:-->|\z)|<(textarea|title|script|style|xmp|iframe|noembed|noframes|noscript|plaintext)\b[^>]*(?:>.*?(?:</\1\s*>|\z)|\z)|<[^>]*(?:>|\z)%is',
+            function( $matches ) use ( &$markup ) {
+                $reference = "\0" . count( $markup ) . "\0";
+                $markup[ $reference ] = $matches[0];
+                return $reference;
+            },
+            wp_kses_post( $template )
+        );
 
-        // Replace [author] shortcode
-        $line = preg_replace_callback( '/\[author\]/', function( $matches ) use ( $relation, $link_target ) {
-            if ( CustomRelatedPosts::setting( 'template_show_author' ) && ! empty( $relation['author_name'] ) ) {
-                return '<span class="crp-field-author"><a href="' . esc_url( $relation['author_url'] ) . '"' . $link_target . '>' . esc_html( $relation['author_name'] ) . '</a></span>';
-            }
-            return '';
-        }, $line );
+        return array( (string) $text, $markup );
+    }
 
-        // Replace [date] shortcode
-        $line = preg_replace_callback( '/\[date\]/', function( $matches ) use ( $relation ) {
-            if ( CustomRelatedPosts::setting( 'template_show_date' ) && ! empty( $relation['date'] ) ) {
-                $date_format = CustomRelatedPosts::setting( 'template_date_format' );
-                $formatted_date = get_the_date( $date_format, $relation['id'] );
-                return '<span class="crp-field-date">' . esc_html( $formatted_date ) . '</span>';
-            }
-            return '';
-        }, $line );
+    private function replace_shortcode( $shortcode, $relation, $link_target, $disable_self_links ) {
+        switch ( $shortcode ) {
+            case 'title':
+                if ( $disable_self_links ) {
+                    return '<span class="crp-field-title">' . wp_kses_post( $relation['title'] ) . '</span>';
+                }
+                return '<span class="crp-field-title"><a href="' . esc_url( $relation['permalink'] ) . '"' . $link_target . '>' . wp_kses_post( $relation['title'] ) . '</a></span>';
 
-        // Replace [excerpt] shortcode
-        $line = preg_replace_callback( '/\[excerpt\]/', function( $matches ) use ( $relation ) {
-            if ( CustomRelatedPosts::setting( 'template_show_excerpt' ) && ! empty( $relation['excerpt'] ) ) {
-                $excerpt_length = CustomRelatedPosts::setting( 'template_excerpt_length' );
-                $excerpt = wp_trim_words( $relation['excerpt'], $excerpt_length, '...' );
-                return '<span class="crp-field-excerpt">' . esc_html( $excerpt ) . '</span>';
-            }
-            return '';
-        }, $line );
+            case 'author':
+                if ( CustomRelatedPosts::setting( 'template_show_author' ) && ! empty( $relation['author_name'] ) ) {
+                    return '<span class="crp-field-author"><a href="' . esc_url( $relation['author_url'] ) . '"' . $link_target . '>' . esc_html( $relation['author_name'] ) . '</a></span>';
+                }
+                return '';
 
-        return $line;
+            case 'date':
+                if ( CustomRelatedPosts::setting( 'template_show_date' ) && ! empty( $relation['date'] ) ) {
+                    $date_format = CustomRelatedPosts::setting( 'template_date_format' );
+                    $formatted_date = get_the_date( $date_format, $relation['id'] );
+                    return '<span class="crp-field-date">' . esc_html( $formatted_date ) . '</span>';
+                }
+                return '';
+
+            case 'excerpt':
+                if ( CustomRelatedPosts::setting( 'template_show_excerpt' ) && ! empty( $relation['excerpt'] ) ) {
+                    $excerpt_length = CustomRelatedPosts::setting( 'template_excerpt_length' );
+                    $excerpt = wp_trim_words( $relation['excerpt'], $excerpt_length, '...' );
+                    return '<span class="crp-field-excerpt">' . esc_html( $excerpt ) . '</span>';
+                }
+                return '';
+        }
+
+        return '';
     }
 
     private function has_additional_fields_enabled() {
